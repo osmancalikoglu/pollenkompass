@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+:root {
+  /* Renkler — design-tokens.css ile birebir */
+  --navy-900: #1B2A33;
+  --navy-700: #22333D;
+  --navy-950: #141F26;
+
+  --cream-50: #EDEFE7;
+  --ink-900: #23291F;
+
+  --amber-500: #D9A62E;
+  --amber-300: #E8BE5C;
+
+  --clay-600: #C1502E;
+  --clay-800: #A83F22;
+
+  --moss-600: #5B7B4F;
+
+  --level-low: var(--moss-600);
+  --level-medium: var(--amber-500);
+  --level-high: var(--clay-600);
+
+  --font-display: var(--font-big-shoulders), sans-serif;
+  --font-body: var(--font-work-sans), sans-serif;
+  --font-mono: var(--font-plex-mono), monospace;
+
+  --radius-card: 20px;
+  --radius-pill: 999px;
+
+  --paper: #F6F4EC;
+  --hair: rgba(35, 41, 31, 0.1);
+
+  /* host superapp safe-area fallbacks */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@theme inline {
+  --color-navy-900: var(--navy-900);
+  --color-navy-700: var(--navy-700);
+  --color-navy-950: var(--navy-950);
+  --color-cream-50: var(--cream-50);
+  --color-ink-900: var(--ink-900);
+  --color-amber-500: var(--amber-500);
+  --color-amber-300: var(--amber-300);
+  --color-clay-600: var(--clay-600);
+  --color-clay-800: var(--clay-800);
+  --color-moss-600: var(--moss-600);
+  --color-paper: var(--paper);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+  --radius-card: var(--radius-card);
+  --radius-pill: var(--radius-pill);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Big Shoulders artık opsz eksenli tek bir değişken font — display kesimi için sabitliyoruz. */
+.font-display {
+  font-variation-settings: "opsz" 72;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--navy-950);
+  color: var(--ink-900);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+
+/* Native app shell: no browser chrome should ever peek through.
+   Sabit yükseklikte (viewport'a eşit) — TopBar/BottomNav bu kutunun
+   flex uçlarında sabit kalır, sadece sayfa içeriği kendi içinde kayar. */
+.app-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Sayfa içeriğinin kaydığı tek alan — momentum scroll + pull-through koruması. */
+.native-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber-300);
+  outline-offset: 2px;
+}
+
+button,
+a,
+.bottomnav {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button:active,
+a:active {
+  opacity: 0.7;
+}
+
+input,
+select,
+textarea {
+  /* iOS input focus'ta otomatik zoom yapmasın diye en az 16px olmalı
+     (bkz. sayfa bileşenlerindeki text-base sınıfları). */
+  font-size: 16px;
+}
+
+/* Dashboard'daki "Willkommen" karşılaması — auto height animasyonu için grid trick. */
+.welcome-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.welcome-collapse.open {
+  grid-template-rows: 1fr;
+}
+.welcome-collapse > div {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 250ms ease, transform 250ms ease;
+}
+.welcome-collapse.open > div {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 350ms ease 120ms, transform 350ms ease 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Harita ekranı: DWD region_id'lerinin basitleştirilmiş cartogram temsili. */
+.cartogram {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(7, 38px);
+  gap: 5px;
+  grid-template-areas:
+    ".    sh   sh   mv"
+    "ni   ni   bb   bb"
+    "nrw  st   st   sn"
+    "nrw  th   th   sn"
+    "rp   he   he   sn"
+    "rp   bw   byn  byn"
+    "rp   bw   bys  bys";
+}
+.region-sh { grid-area: sh; }
+.region-mv { grid-area: mv; }
+.region-ni { grid-area: ni; }
+.region-bb { grid-area: bb; }
+.region-nrw { grid-area: nrw; }
+.region-st { grid-area: st; }
+.region-sn { grid-area: sn; }
+.region-th { grid-area: th; }
+.region-he { grid-area: he; }
+.region-rp { grid-area: rp; }
+.region-bw { grid-area: bw; }
+.region-byn { grid-area: byn; }
+.region-bys { grid-area: bys; }

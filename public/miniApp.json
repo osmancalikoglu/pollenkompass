@@ -1,0 +1,26 @@
+{
+  "version": "2.0",
+  "fullScreen": true,
+  "theme": "app-default",
+  "statusBar": {
+    "theme": {
+      "light": {
+        "backgroundColor": "#1B2A33"
+      },
+      "dark": {
+        "backgroundColor": "#1B2A33"
+      }
+    }
+  },
+  "navigationBar": {
+    "visible": false,
+    "theme": {
+      "light": {
+        "backgroundColor": "#1B2A33"
+      },
+      "dark": {
+        "backgroundColor": "#1B2A33"
+      }
+    }
+  }
+}

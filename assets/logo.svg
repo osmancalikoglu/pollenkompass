@@ -1,0 +1,37 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0%" stop-color="#22333D"/>
+      <stop offset="100%" stop-color="#141F26"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <circle cx="512" cy="512" r="378" fill="none" stroke="#EDEFE7" stroke-opacity="0.14" stroke-width="10"/>
+
+  <g stroke="#EDEFE7" stroke-opacity="0.35" stroke-width="7" stroke-linecap="round">
+    <line x1="512" y1="152" x2="512" y2="184" transform="rotate(45 512 512)"/>
+    <line x1="512" y1="152" x2="512" y2="184" transform="rotate(135 512 512)"/>
+    <line x1="512" y1="152" x2="512" y2="184" transform="rotate(225 512 512)"/>
+    <line x1="512" y1="152" x2="512" y2="184" transform="rotate(315 512 512)"/>
+  </g>
+  <g stroke="#EDEFE7" stroke-opacity="0.8" stroke-width="10" stroke-linecap="round">
+    <line x1="512" y1="140" x2="512" y2="182"/>
+    <line x1="512" y1="140" x2="512" y2="182" transform="rotate(90 512 512)"/>
+    <line x1="512" y1="140" x2="512" y2="182" transform="rotate(180 512 512)"/>
+    <line x1="512" y1="140" x2="512" y2="182" transform="rotate(270 512 512)"/>
+  </g>
+
+  <!-- Needle reimagined as a bent grass blade -->
+  <g transform="rotate(-14 512 512)">
+    <path d="M512,192 C592,272 556,432 512,512 C468,412 494,272 512,192 Z" fill="#D9A62E"/>
+    <path d="M512,192 C556,262 538,412 512,512 C486,412 478,262 512,192 Z" fill="#E8BE5C" opacity="0.8"/>
+
+    <path d="M512,832 C592,752 556,592 512,512 C468,612 494,752 512,832 Z" fill="#C1502E"/>
+    <path d="M512,832 C556,762 538,612 512,512 C486,612 478,762 512,832 Z" fill="#A83F22" opacity="0.8"/>
+  </g>
+
+  <circle cx="512" cy="512" r="34" fill="#EDEFE7"/>
+  <circle cx="512" cy="512" r="34" fill="none" stroke="#1B2A33" stroke-width="6"/>
+</svg>

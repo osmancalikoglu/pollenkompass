@@ -1,0 +1,40 @@
+/* Pollenkompass — Design Tokens
+   Superapp mini-app tema referansı. Bu dosya sonraki UI çalışmasında
+   doğrudan import edilebilir. */
+
+:root {
+  /* Renkler */
+  --navy-900: #1B2A33;   /* ana marka rengi, dial/gece pusulası */
+  --navy-700: #22333D;   /* yüzey gradyanı üst tonu */
+  --navy-950: #141F26;   /* yüzey gradyanı alt tonu, en koyu zemin */
+
+  --cream-50: #EDEFE7;   /* açık zemin / kartlar, sis-çim tonlu */
+  --ink-900:  #23291F;   /* ana metin */
+
+  --amber-500: #D9A62E;  /* orta seviye + ana aksan (polen tozu) */
+  --amber-300: #E8BE5C;  /* amber highlight / hover */
+
+  --clay-600: #C1502E;   /* yüksek seviye / uyarı (kil-tuğla) */
+  --clay-800: #A83F22;   /* clay shadow / pressed state */
+
+  --moss-600: #5B7B4F;   /* düşük seviye (çimen/yosun) */
+
+  /* Semantik seviye eşlemesi */
+  --level-low: var(--moss-600);
+  --level-medium: var(--amber-500);
+  --level-high: var(--clay-600);
+
+  /* Tipografi */
+  --font-display: "Big Shoulders Display", sans-serif; /* başlıklar, büyük sayılar */
+  --font-body: "Work Sans", sans-serif;                  /* gövde metni */
+  --font-mono: "IBM Plex Mono", monospace;                /* ölçüm/veri rakamları */
+
+  /* Radius & spacing signature */
+  --radius-card: 20px;
+  --radius-pill: 999px;
+}
+
+/* Google Fonts import referansı (gerçek build'de <link> veya @import ile) */
+/*
+@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap');
+*/
