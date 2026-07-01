@@ -1,4 +1,6 @@
 import { createClient, type Client, type InArgs, type Row } from "@libsql/client";
+import fs from "fs";
+import path from "path";
 
 export interface User {
   id: number;
@@ -32,12 +34,30 @@ function openDb(): Client {
   // böylece lokal geliştirme için gerçek bir Turso hesabı gerekmez.
   const url = process.env.TURSO_DATABASE_URL || "file:./data/pollenkompass.db";
   const authToken = process.env.TURSO_AUTH_TOKEN || undefined;
+
+  if (url.startsWith("file:")) {
+    const filePath = url.slice("file:".length);
+    const resolved = path.isAbsolute(filePath)
+      ? filePath
+      : path.join(/* turbopackIgnore: true */ process.cwd(), filePath);
+    fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  }
+
   return createClient({ url, authToken });
 }
 
-export const db: Client = globalThis.__pollenkompassDb ?? openDb();
-if (process.env.NODE_ENV !== "production") {
-  globalThis.__pollenkompassDb = db;
+/**
+ * Bağlantıyı ilk gerçek sorguda (lazy) açar — modül import edilir edilmez değil.
+ * Next.js build'in "Collecting page data" adımı her route dosyasını sadece import
+ * eder (çalıştırmaz); bağlantı eagerly açılsaydı, TURSO_DATABASE_URL build-time'da
+ * henüz set edilmemişken (çoğu platformda env sadece runtime'da enjekte edilir)
+ * yerel dosyaya düşüp `./data` dizini yoksa build'i patlatırdı.
+ */
+function getDb(): Client {
+  if (!globalThis.__pollenkompassDb) {
+    globalThis.__pollenkompassDb = openDb();
+  }
+  return globalThis.__pollenkompassDb;
 }
 
 function rowsToObjects<T>(rows: readonly Row[], columns: readonly string[]): T[] {
@@ -52,14 +72,14 @@ function rowsToObjects<T>(rows: readonly Row[], columns: readonly string[]): T[]
 
 /** better-sqlite3'ün `.prepare(sql).get(...)` alışkanlığına en yakın async karşılık. */
 export async function dbGet<T = Record<string, unknown>>(sql: string, args: InArgs = []): Promise<T | undefined> {
-  const res = await db.execute({ sql, args });
+  const res = await getDb().execute({ sql, args });
   if (res.rows.length === 0) return undefined;
   return rowsToObjects<T>(res.rows, res.columns)[0];
 }
 
 /** `.prepare(sql).all(...)` karşılığı. */
 export async function dbAll<T = Record<string, unknown>>(sql: string, args: InArgs = []): Promise<T[]> {
-  const res = await db.execute({ sql, args });
+  const res = await getDb().execute({ sql, args });
   return rowsToObjects<T>(res.rows, res.columns);
 }
 
@@ -68,7 +88,7 @@ export async function dbRun(
   sql: string,
   args: InArgs = []
 ): Promise<{ lastInsertRowid: number; changes: number }> {
-  const res = await db.execute({ sql, args });
+  const res = await getDb().execute({ sql, args });
   return {
     lastInsertRowid: res.lastInsertRowid !== undefined ? Number(res.lastInsertRowid) : 0,
     changes: res.rowsAffected,
@@ -167,12 +187,12 @@ export function initDb(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       try {
-        await db.execute("PRAGMA foreign_keys = ON");
+        await getDb().execute("PRAGMA foreign_keys = ON");
       } catch {
         // Uzak Turso bağlantısında pragma desteklenmeyebilir — kritik değil.
       }
       for (const statement of SCHEMA_STATEMENTS) {
-        await db.execute(statement);
+        await getDb().execute(statement);
       }
     })();
   }
