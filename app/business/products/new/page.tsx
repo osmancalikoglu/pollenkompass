@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/lib/apiClient";
+import AuthGate from "@/components/AuthGate";
 
 export default function NewProduct() {
   const router = useRouter();
@@ -40,6 +41,7 @@ export default function NewProduct() {
   }
 
   return (
+    <AuthGate requireAccountType="business">
     <div className="native-scroll flex h-full flex-col bg-paper">
       <header
         className="sticky top-0 z-10 bg-navy-900 px-5 pb-5 text-cream-50"
@@ -123,5 +125,6 @@ export default function NewProduct() {
         </button>
       </div>
     </div>
+    </AuthGate>
   );
 }

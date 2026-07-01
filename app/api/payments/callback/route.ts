@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 // Public webhook — Provider tarafından çağrılır, auth gerektirmez.
 export async function POST(request: NextRequest) {
-  initDb();
+  await initDb();
   const body = (await request.json()) as { transactionId?: string; status?: string };
   if (!body.transactionId || !body.status) {
     return NextResponse.json({ error: "transactionId ve status erforderlich" }, { status: 400 });

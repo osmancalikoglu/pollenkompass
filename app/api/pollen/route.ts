@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, initDb, type User } from "@/lib/db";
+import { dbGet, dbAll, initDb, type User } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { getRegionPollen, type DayKey } from "@/lib/dwd";
 import { computeDayScore, scoreStateLabel, scoreStateLevel } from "@/lib/score";
@@ -16,11 +16,11 @@ interface ThresholdRow {
 const LEVEL_RANK: Record<string, number> = { low: 0, medium: 1, high: 2 };
 
 export async function GET(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
-  const user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(userId);
+  const user = await dbGet<User>("SELECT * FROM users WHERE id = ?", [userId]);
   if (!user) return NextResponse.json({ error: "Benutzer nicht gefunden" }, { status: 404 });
   if (!user.region_id) {
     return NextResponse.json({ error: "Onboarding nicht abgeschlossen" }, { status: 400 });
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   const sensitivities = JSON.parse(user.sensitivities) as PollenType[];
   const region = await getRegionPollen(user.region_id);
 
-  recordDailySnapshot(
+  await recordDailySnapshot(
     user.region_id,
     Object.fromEntries(POLLEN_TYPES.map((t) => [t, region.pollen[t]?.today?.level])) as Partial<
       Record<PollenType, "low" | "medium" | "high">
@@ -48,9 +48,10 @@ export async function GET(request: NextRequest) {
 
   const today = dayResults[0];
 
-  const thresholds = db
-    .prepare<[number], ThresholdRow>("SELECT pollen_type, threshold FROM notification_settings WHERE user_id = ?")
-    .all(userId);
+  const thresholds = await dbAll<ThresholdRow>(
+    "SELECT pollen_type, threshold FROM notification_settings WHERE user_id = ?",
+    [userId]
+  );
   const thresholdMap = new Map(thresholds.map((t) => [t.pollen_type, t.threshold]));
 
   let alert: { type: PollenType; label: string; level: string } | null = null;

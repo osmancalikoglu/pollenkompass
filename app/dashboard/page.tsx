@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/apiClient";
 import { useStore } from "@/lib/store";
+import ProtectedShell from "@/components/ProtectedShell";
 import TopBar from "@/components/TopBar";
 import WelcomeBanner from "@/components/WelcomeBanner";
 import PollenPill from "@/components/PollenPill";
@@ -58,6 +59,7 @@ export default function Dashboard() {
   const displayName = String(accountData.given_name ?? accountData.name ?? accountData.username ?? "");
 
   return (
+    <ProtectedShell requireAccountType="user">
     <div className="native-scroll flex h-full flex-col bg-paper">
       <TopBar brand place={`${cityLabel} · ${todayLabel}`}>
         {displayName && <WelcomeBanner name={displayName} />}
@@ -163,5 +165,6 @@ export default function Dashboard() {
         )}
       </div>
     </div>
+    </ProtectedShell>
   );
 }

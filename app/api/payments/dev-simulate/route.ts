@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, initDb } from "@/lib/db";
+import { dbGet, initDb } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { applyPaymentCallback } from "@/lib/paymentCallback";
 
@@ -21,14 +21,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "In Produktion nicht verfügbar" }, { status: 403 });
   }
 
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
   const body = (await request.json()) as { paymentId?: string; status?: "finished" | "error" };
   if (!body.paymentId) return NextResponse.json({ error: "paymentId erforderlich" }, { status: 400 });
 
-  const payment = db.prepare<[string], PaymentRow>("SELECT * FROM payment_histories WHERE id = ?").get(body.paymentId);
+  const payment = await dbGet<PaymentRow>("SELECT * FROM payment_histories WHERE id = ?", [body.paymentId]);
   if (!payment || payment.user_id !== userId) {
     return NextResponse.json({ error: "Zahlung nicht gefunden" }, { status: 404 });
   }

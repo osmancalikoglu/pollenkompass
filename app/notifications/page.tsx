@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/apiClient";
+import ProtectedShell from "@/components/ProtectedShell";
 import TopBar from "@/components/TopBar";
 import Loading from "@/components/Loading";
 import { LeafIcon } from "@/components/icons";
@@ -47,6 +48,7 @@ export default function NotificationSettings() {
   }
 
   return (
+    <ProtectedShell requireAccountType="user">
     <div className="native-scroll flex h-full flex-col bg-paper">
       <TopBar title="Benachrichtigungen" />
 
@@ -123,5 +125,6 @@ export default function NotificationSettings() {
         )}
       </div>
     </div>
+    </ProtectedShell>
   );
 }

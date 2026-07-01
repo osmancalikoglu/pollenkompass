@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, initDb, type User } from "@/lib/db";
+import { dbGet, dbRun, initDb, type User } from "@/lib/db";
 import { decodeIdpAccessToken, signUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -42,26 +42,27 @@ export async function GET(request: NextRequest) {
   const tokenJson = (await tokenRes.json()) as { access_token: string };
   const claims = decodeIdpAccessToken(tokenJson.access_token);
 
-  initDb();
+  await initDb();
 
-  const existing = db
-    .prepare<[string, string], User>("SELECT * FROM users WHERE sub = ? OR username = ? LIMIT 1")
-    .get(claims.sub, claims.username);
+  const existing = await dbGet<User>("SELECT * FROM users WHERE sub = ? OR username = ? LIMIT 1", [
+    claims.sub,
+    claims.username,
+  ]);
 
   let user: User;
   if (existing) {
-    db.prepare(
-      `UPDATE users SET name = ?, email = ?, given_name = ?, family_name = ?, updated_at = datetime('now') WHERE id = ?`
-    ).run(claims.name, claims.email, claims.given_name, claims.family_name, existing.id);
-    user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(existing.id)!;
+    await dbRun(
+      `UPDATE users SET name = ?, email = ?, given_name = ?, family_name = ?, updated_at = datetime('now') WHERE id = ?`,
+      [claims.name, claims.email, claims.given_name, claims.family_name, existing.id]
+    );
+    user = (await dbGet<User>("SELECT * FROM users WHERE id = ?", [existing.id]))!;
   } else {
-    const insertResult = db
-      .prepare(
-        `INSERT INTO users (sub, username, email, name, given_name, family_name, roles)
-         VALUES (?, ?, ?, ?, ?, ?, '["ROLE_USER"]')`
-      )
-      .run(claims.sub, claims.username, claims.email, claims.name, claims.given_name, claims.family_name);
-    user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(insertResult.lastInsertRowid as number)!;
+    const insertResult = await dbRun(
+      `INSERT INTO users (sub, username, email, name, given_name, family_name, roles)
+       VALUES (?, ?, ?, ?, ?, ?, '["ROLE_USER"]')`,
+      [claims.sub, claims.username, claims.email, claims.name, claims.given_name, claims.family_name]
+    );
+    user = (await dbGet<User>("SELECT * FROM users WHERE id = ?", [insertResult.lastInsertRowid]))!;
   }
 
   const signed = signUser(user);

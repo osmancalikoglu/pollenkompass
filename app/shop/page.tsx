@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiClient } from "@/lib/apiClient";
+import ProtectedShell from "@/components/ProtectedShell";
 import TopBar from "@/components/TopBar";
 import Loading from "@/components/Loading";
 import { BoxIcon } from "@/components/icons";
@@ -25,6 +26,7 @@ export default function Shop() {
   }, []);
 
   return (
+    <ProtectedShell requireAccountType="user">
     <div className="native-scroll flex h-full flex-col bg-paper">
       <TopBar title="Marktplatz" />
 
@@ -61,5 +63,6 @@ export default function Shop() {
         ))}
       </div>
     </div>
+    </ProtectedShell>
   );
 }

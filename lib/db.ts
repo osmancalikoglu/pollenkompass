@@ -1,6 +1,4 @@
-import Database from "better-sqlite3";
-import path from "path";
-import fs from "fs";
+import { createClient, type Client, type InArgs, type Row } from "@libsql/client";
 
 export interface User {
   id: number;
@@ -26,33 +24,59 @@ export interface User {
 }
 
 declare global {
-  var __pollenkompassDb: Database.Database | undefined;
+  var __pollenkompassDb: Client | undefined;
 }
 
-function openDb(): Database.Database {
-  const dbPath = process.env.DB_PATH ?? "./data/pollenkompass.sqlite3";
-  const resolved = path.isAbsolute(dbPath)
-    ? dbPath
-    : path.join(/* turbopackIgnore: true */ process.cwd(), dbPath);
-  fs.mkdirSync(path.dirname(resolved), { recursive: true });
-  const db = new Database(resolved);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  return db;
+function openDb(): Client {
+  // Turso (libSQL) — TURSO_DATABASE_URL boş/tanımsızsa yerel bir dosyaya düşer,
+  // böylece lokal geliştirme için gerçek bir Turso hesabı gerekmez.
+  const url = process.env.TURSO_DATABASE_URL || "file:./data/pollenkompass.db";
+  const authToken = process.env.TURSO_AUTH_TOKEN || undefined;
+  return createClient({ url, authToken });
 }
 
-export const db = globalThis.__pollenkompassDb ?? openDb();
+export const db: Client = globalThis.__pollenkompassDb ?? openDb();
 if (process.env.NODE_ENV !== "production") {
   globalThis.__pollenkompassDb = db;
 }
 
-let initialized = false;
+function rowsToObjects<T>(rows: readonly Row[], columns: readonly string[]): T[] {
+  return rows.map((row) => {
+    const obj: Record<string, unknown> = {};
+    for (const col of columns) {
+      obj[col] = row[col];
+    }
+    return obj as T;
+  });
+}
 
-export function initDb() {
-  if (initialized) return;
+/** better-sqlite3'ün `.prepare(sql).get(...)` alışkanlığına en yakın async karşılık. */
+export async function dbGet<T = Record<string, unknown>>(sql: string, args: InArgs = []): Promise<T | undefined> {
+  const res = await db.execute({ sql, args });
+  if (res.rows.length === 0) return undefined;
+  return rowsToObjects<T>(res.rows, res.columns)[0];
+}
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
+/** `.prepare(sql).all(...)` karşılığı. */
+export async function dbAll<T = Record<string, unknown>>(sql: string, args: InArgs = []): Promise<T[]> {
+  const res = await db.execute({ sql, args });
+  return rowsToObjects<T>(res.rows, res.columns);
+}
+
+/** `.prepare(sql).run(...)` karşılığı — INSERT/UPDATE/DELETE için. */
+export async function dbRun(
+  sql: string,
+  args: InArgs = []
+): Promise<{ lastInsertRowid: number; changes: number }> {
+  const res = await db.execute({ sql, args });
+  return {
+    lastInsertRowid: res.lastInsertRowid !== undefined ? Number(res.lastInsertRowid) : 0,
+    changes: res.rowsAffected,
+  };
+}
+
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS users (
       id           INTEGER      NOT NULL PRIMARY KEY AUTOINCREMENT,
       sub          TEXT         NOT NULL UNIQUE,
       username     TEXT         NOT NULL,
@@ -73,34 +97,30 @@ export function initDb() {
       push_enabled INTEGER      NOT NULL DEFAULT 1,
       created_at   TEXT         NOT NULL DEFAULT (datetime('now')),
       updated_at   TEXT         NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS notification_settings (
+    )`,
+  `CREATE TABLE IF NOT EXISTS notification_settings (
       id          INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
       user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       pollen_type TEXT    NOT NULL,
       threshold   TEXT    NOT NULL DEFAULT 'medium',
       UNIQUE(user_id, pollen_type)
-    );
-
-    CREATE TABLE IF NOT EXISTS pollen_daily_snapshots (
+    )`,
+  `CREATE TABLE IF NOT EXISTS pollen_daily_snapshots (
       region_id   INTEGER NOT NULL,
       log_date    TEXT    NOT NULL,
       pollen_type TEXT    NOT NULL,
       level       TEXT    NOT NULL,
       PRIMARY KEY (region_id, log_date, pollen_type)
-    );
-
-    CREATE TABLE IF NOT EXISTS symptom_logs (
+    )`,
+  `CREATE TABLE IF NOT EXISTS symptom_logs (
       id        INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
       user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       log_date  TEXT    NOT NULL,
       severity  TEXT    NOT NULL,
       logged_at TEXT    NOT NULL DEFAULT (datetime('now')),
       UNIQUE(user_id, log_date)
-    );
-
-    CREATE TABLE IF NOT EXISTS products (
+    )`,
+  `CREATE TABLE IF NOT EXISTS products (
       id               TEXT    NOT NULL PRIMARY KEY,
       business_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       title            TEXT    NOT NULL,
@@ -111,18 +131,16 @@ export function initDb() {
       stock_quantity   REAL    NOT NULL DEFAULT 0,
       active           INTEGER NOT NULL DEFAULT 1,
       created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS addresses (
+    )`,
+  `CREATE TABLE IF NOT EXISTS addresses (
       id          TEXT    NOT NULL PRIMARY KEY,
       user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       line1       TEXT    NOT NULL,
       city        TEXT    NOT NULL,
       postal_code TEXT    NOT NULL,
       country     TEXT    NOT NULL DEFAULT 'DE'
-    );
-
-    CREATE TABLE IF NOT EXISTS payment_histories (
+    )`,
+  `CREATE TABLE IF NOT EXISTS payment_histories (
       id                       TEXT    NOT NULL PRIMARY KEY,
       user_id                  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       product_id               TEXT    NOT NULL REFERENCES products(id),
@@ -140,8 +158,23 @@ export function initDb() {
       partner_response         TEXT,
       create_date              TEXT NOT NULL DEFAULT (datetime('now')),
       update_date              TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
+    )`,
+];
 
-  initialized = true;
+let initPromise: Promise<void> | null = null;
+
+export function initDb(): Promise<void> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      try {
+        await db.execute("PRAGMA foreign_keys = ON");
+      } catch {
+        // Uzak Turso bağlantısında pragma desteklenmeyebilir — kritik değil.
+      }
+      for (const statement of SCHEMA_STATEMENTS) {
+        await db.execute(statement);
+      }
+    })();
+  }
+  return initPromise;
 }

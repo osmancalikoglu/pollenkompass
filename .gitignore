@@ -40,3 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 data/*.sqlite3
+data/*.db
+data/*.db-*
+*.schema.db
+pollenkompass-schema.db

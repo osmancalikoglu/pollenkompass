@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, initDb, type User } from "@/lib/db";
+import { dbGet, dbAll, dbRun, initDb, type User } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { getSnapshotLevels } from "@/lib/history";
 import type { PollenType } from "@/lib/regions";
@@ -26,22 +26,21 @@ function lastNDates(n: number): string[] {
 }
 
 export async function GET(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
-  const user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(userId)!;
+  const user = (await dbGet<User>("SELECT * FROM users WHERE id = ?", [userId]))!;
   const sensitivities = JSON.parse(user.sensitivities) as PollenType[];
   const dates = lastNDates(7);
 
-  const rows = db
-    .prepare<[number, ...string[]], SymptomRow>(
-      `SELECT log_date, severity, logged_at FROM symptom_logs WHERE user_id = ? AND log_date IN (${dates.map(() => "?").join(",")})`
-    )
-    .all(userId, ...dates);
+  const rows = await dbAll<SymptomRow>(
+    `SELECT log_date, severity, logged_at FROM symptom_logs WHERE user_id = ? AND log_date IN (${dates.map(() => "?").join(",")})`,
+    [userId, ...dates]
+  );
   const bySeverity = new Map(rows.map((r) => [r.log_date, r]));
 
-  const pollenLevels = user.region_id ? getSnapshotLevels(user.region_id, sensitivities, dates) : {};
+  const pollenLevels = user.region_id ? await getSnapshotLevels(user.region_id, sensitivities, dates) : {};
 
   const history = dates.map((date) => {
     const symptom = bySeverity.get(date);
@@ -76,7 +75,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
@@ -86,11 +85,12 @@ export async function POST(request: NextRequest) {
   }
 
   const date = new Date().toISOString().slice(0, 10);
-  db.prepare(
+  await dbRun(
     `INSERT INTO symptom_logs (user_id, log_date, severity, logged_at)
      VALUES (?, ?, ?, datetime('now'))
-     ON CONFLICT(user_id, log_date) DO UPDATE SET severity = excluded.severity, logged_at = datetime('now')`
-  ).run(userId, date, body.severity);
+     ON CONFLICT(user_id, log_date) DO UPDATE SET severity = excluded.severity, logged_at = datetime('now')`,
+    [userId, date, body.severity]
+  );
 
   return NextResponse.json({ result: { ok: true } });
 }

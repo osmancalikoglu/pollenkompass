@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiClient } from "@/lib/apiClient";
 import { useStore } from "@/lib/store";
+import AuthGate from "@/components/AuthGate";
 import Loading from "@/components/Loading";
 import { BoxIcon, PlusIcon } from "@/components/icons";
 
@@ -32,6 +33,7 @@ export default function BusinessDashboard() {
   }
 
   return (
+    <AuthGate requireAccountType="business">
     <div className="native-scroll flex h-full flex-col bg-paper">
       <header
         className="sticky top-0 z-10 flex items-center justify-between bg-navy-900 px-5 pb-5 text-cream-50"
@@ -84,5 +86,6 @@ export default function BusinessDashboard() {
         ))}
       </div>
     </div>
+    </AuthGate>
   );
 }

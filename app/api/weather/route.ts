@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, initDb, type User } from "@/lib/db";
+import { dbGet, initDb, type User } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { getCurrentWind, windDirectionLabel } from "@/lib/weather";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
-  const user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(userId);
+  const user = await dbGet<User>("SELECT * FROM users WHERE id = ?", [userId]);
   if (!user?.lat || !user?.lon) {
     return NextResponse.json({ error: "Onboarding nicht abgeschlossen" }, { status: 400 });
   }

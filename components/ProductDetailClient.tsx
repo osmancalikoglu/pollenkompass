@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/lib/apiClient";
+import ProtectedShell from "./ProtectedShell";
 import TopBar from "./TopBar";
 import Loading from "./Loading";
 import { BoxIcon, CheckIcon, WarnIcon } from "./icons";
@@ -86,11 +87,13 @@ export default function ProductDetailClient({ productId }: { productId: string }
     await apiClient.post("/api/payments/dev-simulate", { paymentId, status });
   }
 
-  if (!product) return <Loading pageLoading />;
-
-  const total = (product.price * quantity).toFixed(2);
+  const total = product ? (product.price * quantity).toFixed(2) : "0.00";
 
   return (
+    <ProtectedShell requireAccountType="user">
+      {!product ? (
+        <Loading pageLoading />
+      ) : (
     <div className="native-scroll flex h-full flex-col bg-paper">
       <TopBar title={product.title} />
 
@@ -177,5 +180,7 @@ export default function ProductDetailClient({ productId }: { productId: string }
         )}
       </div>
     </div>
+      )}
+    </ProtectedShell>
   );
 }

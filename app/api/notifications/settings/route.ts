@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, initDb, type User } from "@/lib/db";
+import { dbGet, dbAll, dbRun, initDb, type User } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import type { PollenType } from "@/lib/regions";
 
@@ -11,16 +11,17 @@ interface ThresholdRow {
 }
 
 export async function GET(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
-  const user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(userId)!;
+  const user = (await dbGet<User>("SELECT * FROM users WHERE id = ?", [userId]))!;
   const sensitivities = JSON.parse(user.sensitivities) as PollenType[];
 
-  const rows = db
-    .prepare<[number], ThresholdRow>("SELECT pollen_type, threshold FROM notification_settings WHERE user_id = ?")
-    .all(userId);
+  const rows = await dbAll<ThresholdRow>(
+    "SELECT pollen_type, threshold FROM notification_settings WHERE user_id = ?",
+    [userId]
+  );
   const thresholdMap = new Map(rows.map((r) => [r.pollen_type, r.threshold]));
 
   const settings = sensitivities.map((type) => ({
@@ -37,24 +38,22 @@ interface PutBody {
 }
 
 export async function PUT(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
   const body = (await request.json()) as PutBody;
 
   if (typeof body.pushEnabled === "boolean") {
-    db.prepare("UPDATE users SET push_enabled = ? WHERE id = ?").run(body.pushEnabled ? 1 : 0, userId);
+    await dbRun("UPDATE users SET push_enabled = ? WHERE id = ?", [body.pushEnabled ? 1 : 0, userId]);
   }
 
   if (body.thresholds) {
-    const upsert = db.prepare(
-      `INSERT INTO notification_settings (user_id, pollen_type, threshold)
+    const sql = `INSERT INTO notification_settings (user_id, pollen_type, threshold)
        VALUES (?, ?, ?)
-       ON CONFLICT(user_id, pollen_type) DO UPDATE SET threshold = excluded.threshold`
-    );
+       ON CONFLICT(user_id, pollen_type) DO UPDATE SET threshold = excluded.threshold`;
     for (const t of body.thresholds) {
-      upsert.run(userId, t.pollenType, t.threshold);
+      await dbRun(sql, [userId, t.pollenType, t.threshold]);
     }
   }
 

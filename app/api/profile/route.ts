@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, initDb, type User } from "@/lib/db";
+import { dbGet, dbRun, initDb, type User } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { BUNDESLAND_TO_REGION_ID } from "@/lib/regions";
 
@@ -29,11 +29,11 @@ function serializeUser(user: User) {
 }
 
 export async function GET(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
-  const user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(userId);
+  const user = await dbGet<User>("SELECT * FROM users WHERE id = ?", [userId]);
   if (!user) return NextResponse.json({ error: "Benutzer nicht gefunden" }, { status: 404 });
 
   return NextResponse.json({ result: { user: serializeUser(user) } });
@@ -51,7 +51,7 @@ interface OnboardingBody {
 }
 
 export async function PUT(request: NextRequest) {
-  initDb();
+  await initDb();
   const userId = requireUserId(request);
   if (!userId) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
@@ -59,7 +59,7 @@ export async function PUT(request: NextRequest) {
 
   const regionId = body.admin1 ? BUNDESLAND_TO_REGION_ID[body.admin1] ?? null : null;
 
-  db.prepare(
+  await dbRun(
     `UPDATE users SET
        account_type = coalesce(?, account_type),
        business_name = coalesce(?, business_name),
@@ -71,30 +71,29 @@ export async function PUT(request: NextRequest) {
        sensitivities = coalesce(?, sensitivities),
        onboarded = 1,
        updated_at = datetime('now')
-     WHERE id = ?`
-  ).run(
-    body.account_type ?? null,
-    body.business_name ?? null,
-    body.city ?? null,
-    body.postal_code ?? null,
-    body.lat ?? null,
-    body.lon ?? null,
-    regionId,
-    body.sensitivities ? JSON.stringify(body.sensitivities) : null,
-    userId
+     WHERE id = ?`,
+    [
+      body.account_type ?? null,
+      body.business_name ?? null,
+      body.city ?? null,
+      body.postal_code ?? null,
+      body.lat ?? null,
+      body.lon ?? null,
+      regionId,
+      body.sensitivities ? JSON.stringify(body.sensitivities) : null,
+      userId,
+    ]
   );
 
   if (body.sensitivities) {
-    const insertDefault = db.prepare(
-      `INSERT INTO notification_settings (user_id, pollen_type, threshold)
+    const sql = `INSERT INTO notification_settings (user_id, pollen_type, threshold)
        VALUES (?, ?, 'medium')
-       ON CONFLICT(user_id, pollen_type) DO NOTHING`
-    );
+       ON CONFLICT(user_id, pollen_type) DO NOTHING`;
     for (const pollenType of body.sensitivities) {
-      insertDefault.run(userId, pollenType);
+      await dbRun(sql, [userId, pollenType]);
     }
   }
 
-  const user = db.prepare<[number], User>("SELECT * FROM users WHERE id = ?").get(userId)!;
+  const user = (await dbGet<User>("SELECT * FROM users WHERE id = ?", [userId]))!;
   return NextResponse.json({ result: { user: serializeUser(user) } });
 }

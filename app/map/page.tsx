@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/apiClient";
+import ProtectedShell from "@/components/ProtectedShell";
 import TopBar from "@/components/TopBar";
 import PollenPill from "@/components/PollenPill";
 import Loading from "@/components/Loading";
@@ -37,6 +38,7 @@ export default function MapScreen() {
   }, [type]);
 
   return (
+    <ProtectedShell requireAccountType="user">
     <div className="native-scroll flex h-full flex-col bg-paper">
       <TopBar title="Karte" />
 
@@ -107,5 +109,6 @@ export default function MapScreen() {
         )}
       </div>
     </div>
+    </ProtectedShell>
   );
 }
